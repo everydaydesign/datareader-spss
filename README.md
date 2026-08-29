@@ -130,14 +130,24 @@ console.log(encoding); // e.g. "utf-8" or "windows-1252"
 ```ts
 function readSav(
   buf: ArrayBuffer,
-  opts?: Partial<SavLimits>,
+  opts?: SavReadOptions,
 ): Promise<ParsedFile>;
 ```
 
 Reads a `.sav`/`.zsav` file end-to-end (header → dictionary → extensions → variables → data cases,
 inflating ZSAV blocks as needed) and resolves to a `ParsedFile`. `opts` tightens the resource
-ceilings (see [Security & limits](#security--limits)). Rejects with a `SavError` on malformed or
+ceilings (see [Security & limits](#security--limits)) and can override the input encoding for old
+files whose charset metadata is absent or unreliable. Rejects with a `SavError` on malformed or
 hostile input.
+
+```ts
+// Old Japanese SPSS files may contain Windows-31J text but declare only unreliable ASCII code 2.
+const parsed = await readSav(buffer, { encoding: "shift_jis" });
+```
+
+An explicit `encoding` takes precedence over the subtype-20 charset declared by the file. Without
+an override, subtype 20 remains authoritative; a reliable legacy subtype-3 character code is used
+only when subtype 20 is absent, followed by the existing UTF-8 fallback.
 
 ### `applyUserMissing(sheet)`
 
@@ -223,6 +233,10 @@ type SavLimits = {
   maxCells: number;
   maxInflatedBytes: number;
 };
+
+type SavReadOptions = Partial<SavLimits> & {
+  encoding?: string;
+};
 ```
 
 For a `.sav` file, `sheets` always contains exactly one sheet (named `"data"`); `rows` is row-major
@@ -269,7 +283,9 @@ catchable `SavError` rather than exhausting memory or spinning.
 - The data-cell budget (`maxCells`) and the ZSAV inflate budget (`maxInflatedBytes`) are enforced
   while streaming, so a decompression bomb aborts before it materializes.
 - Malformed dictionaries, out-of-spec record counts, and truncated headers are rejected up front.
-- The file's declared charset (subtype-20) is handed straight to the runtime's `TextDecoder`. Node
+- The effective charset (explicit override, subtype 20, reliable subtype-3 code, then UTF-8) is
+  handed straight to the runtime's `TextDecoder`. Old SPSS files may report character code `2`
+  regardless of their real code page; pass `encoding` explicitly for those files. Node
   (full ICU) decodes every WHATWG label; **Bun decodes a subset** — UTF-8/16, windows-1252/latin1,
   and the CJK pages (shift_jis, gbk, big5, euc-jp), but not single-byte non-Latin pages such as
   windows-1251/koi8-r. A charset the runtime can't decode throws a `SavError` rather than silently

@@ -9,7 +9,7 @@ import { SavError } from "../limits";
 const VALID_NMISSING = new Set([-3, -2, 0, 1, 2, 3]);
 
 export type RawVariable = {
-  label?: string;
+  labelRaw?: Uint8Array;
   missing: MissingSpec;
   name: string;
   print: SpssFormat;
@@ -78,12 +78,12 @@ export function readVariableRecord(cur: Cursor, dec: TextDecoder): RawVariable |
   const print = decodeFormat(cur.readI32());
   const write = decodeFormat(cur.readI32());
   const name = cur.readStr(8, dec).replace(/[\s\0]+$/, ""); // SPSS pads short names with NUL or space
-  let label: string | undefined;
+  let labelRaw: Uint8Array | undefined;
   if (hasLabel) {
     const labelLen = cur.readI32();
-    label = cur.readStr(labelLen, dec);
+    labelRaw = cur.readBytes(labelLen);
     cur.skip((4 - (labelLen % 4)) % 4);
   }
   const missing = readMissing(cur, { nMissing, type }, dec);
-  return { label, missing, name, print, type, write };
+  return { labelRaw, missing, name, print, type, write };
 }

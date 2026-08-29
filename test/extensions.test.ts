@@ -75,7 +75,7 @@ describe("applyExtensions defaults", () => {
     expect(info.measures).toEqual([]);
   });
 
-  test("unhandled subtypes (3/17/18/21/22) are ignored, not thrown", () => {
+  test("unhandled subtypes (17/18/21/22) are ignored, not thrown", () => {
     const info = applyExtensions(
       dict([
         { bytes: new Uint8Array(32), count: 8, size: 4, subtype: 3 },
@@ -84,6 +84,26 @@ describe("applyExtensions defaults", () => {
       ]),
       true,
     );
+    expect(info.encoding).toBe("utf-8");
+  });
+
+  test("subtype 3 supplies a reliable legacy code page when subtype 20 is absent", () => {
+    const info = applyExtensions(dict([i32Ext(3, [11, 0, 0, 2, 1, 1, 2, 932])]), true);
+    expect(info.characterCode).toBe(932);
+    expect(info.encoding).toBe("shift_jis");
+  });
+
+  test("subtype 20 takes precedence over subtype 3", () => {
+    const info = applyExtensions(
+      dict([strExt(20, "UTF-8"), i32Ext(3, [11, 0, 0, 2, 1, 1, 2, 932])]),
+      true,
+    );
+    expect(info.encoding).toBe("UTF-8");
+  });
+
+  test("unreliable legacy character_code 2 keeps the utf-8 fallback", () => {
+    const info = applyExtensions(dict([i32Ext(3, [11, 0, 0, 2, 1, 1, 2, 2])]), true);
+    expect(info.characterCode).toBe(2);
     expect(info.encoding).toBe("utf-8");
   });
 

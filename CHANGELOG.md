@@ -3,6 +3,20 @@
 All notable changes to `@easypls/datareader-spss` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this package uses semantic versioning.
 
+## Unreleased
+
+### Added
+
+- `readSav(..., { encoding })` can override missing or unreliable charset metadata in old SPSS
+  files, including Windows-31J files whose machine-info character code is incorrectly set to ASCII.
+
+### Fixed
+
+- Variable labels are retained as raw bytes until the effective file encoding is resolved, matching
+  the existing value-label path instead of decoding them prematurely as UTF-8.
+- Reliable subtype-3 character codes are used when subtype 20 is absent. Subtype 20 remains
+  authoritative, and unreliable legacy code `2` retains the existing UTF-8 fallback.
+
 ## 0.2.1 — 2026-07-23
 
 ### Fixed

@@ -13,6 +13,10 @@ export type SavLimits = {
   maxInflatedBytes: number;
 };
 
+/** Reader options. `encoding` overrides any charset declared by the file and is intended for old
+ * SPSS files whose machine-info character code is absent or known to be unreliable. */
+export type SavReadOptions = Partial<SavLimits> & { encoding?: string };
+
 // `maxCells` is deliberately 10× the sibling csv/excel readers' 5M: `.sav` is a statistical survey
 // format where wide, tall matrices are routine, so a 5M default would reject real datasets. A
 // memory-tight consumer passes its own `maxCells`; an app embedding all three readers should enforce
