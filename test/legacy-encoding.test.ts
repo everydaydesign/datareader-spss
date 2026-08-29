@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 
 import { readSav } from "../src/index.ts";
 
@@ -67,8 +68,26 @@ function sav(label: number[], characterCode: number, declaredEncoding?: string):
 
 const SHIFT_JIS_BRAND = [0x83, 0x75, 0x83, 0x89, 0x83, 0x93, 0x83, 0x68];
 const UTF8_BRAND = [...new TextEncoder().encode("ブランド")];
+const SPSS11_JA_FIXTURE = fileURLToPath(
+  new URL("./fixtures/spss11-ja-shiftjis.sav", import.meta.url),
+);
 
 describe("legacy SPSS encoding override", () => {
+  test("reads a real Japanese SPSS 11.x file with an explicit Shift_JIS override", async () => {
+    const bytes = await Bun.file(SPSS11_JA_FIXTURE).arrayBuffer();
+    const parsed = await readSav(bytes, { encoding: "shift_jis" });
+    const sheet = parsed.sheets[0]!;
+    const variable = sheet.variables[0]!;
+
+    expect(parsed.encoding).toBe("shift_jis");
+    expect(sheet.rows).toEqual([[1]]);
+    expect(sheet.variables).toHaveLength(1);
+    expect(variable.name).toBe("A");
+    expect(variable.type).toBe("numeric");
+    expect(variable.label).toBe("あ");
+    expect(variable.valueLabels).toEqual([{ label: "ア", value: 1 }]);
+  });
+
   test("decodes variable and value labels only after the override is resolved", async () => {
     const parsed = await readSav(sav(SHIFT_JIS_BRAND, 2), { encoding: "shift_jis" });
     const variable = parsed.sheets[0]!.variables[0]!;
