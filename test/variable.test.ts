@@ -79,7 +79,7 @@ describe("readVariableRecord", () => {
       new Cursor(varBody({ hasLabel: true, label: "My var", name: "x", type: 0 })),
       DEC,
     );
-    if (v !== "continuation") expect(v.label).toBe("My var");
+    if (v !== "continuation") expect(DEC.decode(v.labelRaw)).toBe("My var");
   });
   test("range missing (n=-2) → range spec", () => {
     const v = readVariableRecord(

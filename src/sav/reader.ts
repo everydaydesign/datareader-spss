@@ -1,4 +1,4 @@
-import type { SavLimits } from "../limits";
+import type { SavReadOptions } from "../limits";
 import type { CellValue, ParsedFile, Variable } from "../types";
 import type { VariablePlan } from "./cases";
 import type { RawDict, RawValueLabelSet } from "./dictionary";
@@ -71,7 +71,7 @@ function buildVariable(slot: VarSlot, ctx: BuildContext): Variable {
   const { index, physicalIndex, rawVar } = slot;
   const isString = rawVar.type > 0;
   const variable = baseVariable(rawVar, index, ctx.info);
-  if (rawVar.label !== undefined) variable.label = rawVar.label;
+  if (rawVar.labelRaw !== undefined) variable.label = ctx.dec.decode(rawVar.labelRaw);
   if (isString) variable.width = rawVar.type;
   const valueLabels = valueLabelsFor(physicalIndex, isString, ctx);
   if (valueLabels) variable.valueLabels = valueLabels;
@@ -137,13 +137,15 @@ function buildPlans(raw: RawDict, ctx: BuildContext): VariablePlan[] {
 
 /** Read an SPSS `.sav`/`.zsav` system file end-to-end: header → dictionary → extensions → variables
  * → (inflate if ZSAV) → data cases. Matches R `haven` on the committed golden fixtures. `opts`
- * tightens the resource ceilings (see `SavLimits`); a hostile file is rejected with a `SavError`. */
-export async function readSav(buf: ArrayBuffer, opts?: Partial<SavLimits>): Promise<ParsedFile> {
+ * configures resource ceilings and may override unreliable legacy charset metadata; a hostile file
+ * is rejected with a `SavError`. */
+export async function readSav(buf: ArrayBuffer, opts?: SavReadOptions): Promise<ParsedFile> {
   const limits = { ...DEFAULT_LIMITS, ...opts };
   let cur = new Cursor(buf);
   const header = readHeader(cur);
   const raw = readDictionary(cur);
-  const info = applyExtensions(raw, cur.little);
+  const fileInfo = applyExtensions(raw, cur.little);
+  const info = { ...fileInfo, encoding: opts?.encoding ?? fileInfo.encoding };
   const little = cur.little; // capture before a ZSAV swap: the bytecode literals keep the file's order
   const dec = decoderFor(info.encoding);
   const plans = buildPlans(raw, { dec, info, little, sets: raw.valueLabelSets });
